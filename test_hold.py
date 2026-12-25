@@ -1,4 +1,4 @@
-"""python3 test_hold.py: hold.py against a small service that misbehaves in six ways. About 40 seconds, no network."""
+"""python3 test_hold.py: hold.py against a small service that misbehaves in seven ways. About 40 seconds, no network."""
 import http.client, json, os, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 seen = {}
@@ -15,6 +15,8 @@ class S(BaseHTTPRequestHandler):
     if how == "after": seen["t"] = time.time() - seen["t"]
     if how == "bad": return self.say(400, b'{"error":"bad"}')
     if how == "thenbad": return self.say(500 if n < 2 else 400, b'{"error":"bad"}')
+    if how == "late" and n < 2: return self.say(500)
+    if how == "late": time.sleep(5)
     if how == "slow" and n < 2: return self.say(500)
     if how == "slow": time.sleep(22)
     if how == "cut": self.send_response(200); self.send_header("Content-Length", "100"); self.end_headers(); self.wfile.write(b"half"); self.close_connection = True; return
@@ -37,5 +39,8 @@ r = ask("after"); check("retry-after 5 is obeyed", seen["t"] >= 5, round(seen["t
 r = ask("thenbad"); check("held, then a 400: the answer is cut, never passed off as good", r == (200, "CUT"), r)
 r = ask("cut"); check("an answer that breaks off stays broken off", r[1] == "CUT", r)
 r = ask("slow", stream=True); check("signs of life while the service thinks for 22 s", r[1].count(b"ping") >= 3 and r[1].endswith(b'{"ok":1}'), r)
+import hold; hold.SILENT, hold.BEAT = 2, 1; hold.Hold.up = hold.urllib.parse.urlsplit("http://127.0.0.1:%d" % s.server_port)
+q = ThreadingHTTPServer(("127.0.0.1", 0), hold.Hold); threading.Thread(target=q.serve_forever, daemon=True).start(); first, port = port, q.server_port
+r = ask("late"); check("a slow answer is waited for, not asked for twice", json.loads(r[1] if r[1] != "CUT" else "0") == {"ok": 1} and seen["late"] == 2, (r, seen["late"])); port = first
 r = ask("x", "HEAD"); check("HEAD has no body", r == (200, b""), r)
 h.kill(); print("all good" if not bad else "%d FAILED" % bad); sys.exit(bool(bad))

@@ -13,7 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 AGAIN = {408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
-BEAT, SILENT = 10, 600      # seconds between signs of life; seconds the service may say nothing before we ask again
+BEAT, SILENT = 10, 600      # seconds between signs of life; seconds a started stream may say nothing
+# A request that streams nothing may take longer than SILENT and is never sent twice for being slow.
 
 # Many clients count events, not bytes, and quit after five minutes without one. Each protocol has an event that means nothing.
 EMPTY = [("/messages", b'event: ping\ndata: {"type":"ping"}\n\n'), ("/responses", b'event: keepalive\ndata: {"type":"keepalive"}\n\n'),
@@ -38,13 +39,15 @@ class Hold(BaseHTTPRequestHandler):
   def ask(self, raw):
     """One try at the service. Returns (connection, response)."""
     u = self.up; kind = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-    c = kind(u.hostname, u.port, timeout=SILENT)
+    c = kind(u.hostname, u.port, timeout=30)
     heads = {k: v for k, v in self.headers.items() if k.lower() not in HOP}
     heads["Accept-Encoding"] = "identity"                        # we may have promised plain text already
     if raw or self.command != "GET": heads["Content-Length"] = str(len(raw))
     got = []
     def go():
-      try: c.request(self.command, u.path.rstrip("/") + self.path, raw, heads); got.append(c.getresponse())
+      try:
+        c.connect(); s = c.sock; s.settimeout(SILENT if self.sse else self.hours * 3600)
+        c.request(self.command, u.path.rstrip("/") + self.path, raw, heads); got.append(c.getresponse())
       except Exception as e: got.append(e)
     t = threading.Thread(target=go, daemon=True); t.start()
     try:

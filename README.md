@@ -33,7 +33,8 @@ When every request gets error 500 for five minutes, none of the nine agents fini
 How long each agent then waits is up to the agent. In a 30 minute outage Crush 1.2.1 still quits, after 20 minutes: it wants
 the first real words within five minutes and asks four times.
 
-What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A 429 that
+What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A request that streams nothing
+and is merely slow is waited for, not sent twice. A 429 that
 means "out of credit" is held like any other, for six hours unless you give a third argument in hours. Mistakes in the
 request (400, 401, 404) pass straight through. It listens on 127.0.0.1 only and writes no key, prompt or answer anywhere.
 

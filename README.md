@@ -41,7 +41,8 @@ When every request gets error 500 for five minutes, none of the nine agents fini
     python3 test_hold.py                              # the proxy alone, no agent, under a minute
 
 How long each agent then waits is up to the agent. In a 30 minute outage Crush 1.2.1 still quits, after 20 minutes: it wants
-the first real words within five minutes and asks four times. The other eight finished.
+the first real words within five minutes and asks four times. The other eight finished. Crush finishes too with
+`"options": {"request_timeout": 0}` in `~/.config/crush/crush.json` (`crush+timeout` in giveup.py).
 
 What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A request that streams nothing
 and is merely slow is waited for, not sent twice; only when the line itself is dead (checked every minute) does it ask again. A 429 that

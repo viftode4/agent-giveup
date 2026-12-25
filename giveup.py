@@ -189,6 +189,8 @@ AGENTS = {
   "qwen": (["qwen", "-p", "TASK", "--yolo", "--auth-type", "openai"], {"OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "OPENAI_MODEL": "fake"}, {}),
   "crush": (["crush", "run", "-m", "anthropic/claude-haiku-5-5", "TASK"], {"ANTHROPIC_API_KEY": "fake"}, {".config/crush/crush.json":
     json.dumps({"providers": {"anthropic": {"base_url": "@@", "api_key": "fake"}}})}),
+  "crush+timeout": (["crush", "run", "-m", "anthropic/claude-haiku-5-5", "TASK"], {"ANTHROPIC_API_KEY": "fake"}, {".config/crush/crush.json":
+    json.dumps({"options": {"request_timeout": 0}, "providers": {"anthropic": {"base_url": "@@", "api_key": "fake"}}})}),
   "pi": (["pi", "-p", "--model", "anthropic/claude-haiku-5-5", "TASK"], {"ANTHROPIC_API_KEY": "fake"}, {".pi/agent/models.json":
     json.dumps({"providers": {"anthropic": {"baseUrl": "@@"}}})}),
   "mini": (["mini", "-y", "--exit-immediately", "-m", "openai/gpt-4o", "-t", "TASK"], {"OPENAI_API_BASE": "@@/v1", "OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "MSWEA_CONFIGURED": "true", "MSWEA_COST_TRACKING": "ignore_errors"}, {}),

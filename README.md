@@ -12,6 +12,9 @@ fails every request. It prints the seconds from the first failed request to the 
 
 It needs only Python 3 and the agent itself on your PATH. Agents: claude, codex, opencode, gemini, qwen, crush, pi, mini
 (mini-swe-agent), hermes. Each runs in a temporary home with default settings; only the service's address is changed.
+OpenCode installs a package into its config folder on first use and stands still while it does, retries included; the
+script does that install before the clock starts (`COLD=1` skips it). The round of 25 December 05:53 UTC was cold: its
+OpenCode times are five minutes too long.
 The agent runs without asking for permission, so use a machine or container where that is fine.
 
 The runs behind the published table are under Actions, with the version of every agent in the workflow file.

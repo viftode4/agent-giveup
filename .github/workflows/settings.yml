@@ -15,7 +15,8 @@ jobs:
           - {agent: claude+sonnet, npm: "@anthropic-ai/claude-code@2.1.358"}
           - {agent: codex, npm: "@openai/codex@0.180.0", plan: "back60 back300"}
           - {agent: crush, npm: "@charmland/crush@1.2.1", plan: "back60 back300"}
-          - {agent: opencode, npm: "opencode-ai@1.19.6", plan: "500 back60 529 back300 refused 500 429", alone: "1"}
+          - {agent: opencode, npm: "opencode-ai@1.19.6", plan: ""}
+          - {agent: gemini+model+retries, npm: "@google/gemini-cli@0.74.1"}
           - {agent: gemini+retries, npm: "@google/gemini-cli@0.74.1"}
           - {agent: qwen+retries, npm: "@qwen-code/qwen-code@0.31.1"}
           - {agent: pi+retries, npm: "@mariozechner/pi-coding-agent@0.73.1"}

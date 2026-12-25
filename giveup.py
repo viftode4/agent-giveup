@@ -195,6 +195,8 @@ AGENTS = {
   "hermes": (["hermes", "chat", "-q", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
     'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\n'}),
   "claude+sonnet": (["claude", "-p", "TASK", "--dangerously-skip-permissions", "--model", "sonnet"], {"ANTHROPIC_BASE_URL": "@@", "ANTHROPIC_API_KEY": "sk-ant-fake"}, {}),
+  "gemini+model+retries": (["gemini", "-m", "gemini-2.5-pro", "-p", "TASK", "--yolo", "--skip-trust"], {"GOOGLE_GEMINI_BASE_URL": "@@", "GEMINI_API_KEY": "fake"}, {".gemini/settings.json":
+    json.dumps({"general": {"maxAttempts": 10}, "security": {"auth": {"selectedType": "gemini-api-key"}}})}),
   "gemini+retries": (["gemini", "-p", "TASK", "--yolo", "--skip-trust"], {"GOOGLE_GEMINI_BASE_URL": "@@", "GEMINI_API_KEY": "fake"}, {".gemini/settings.json":
     json.dumps({"general": {"maxAttempts": 10}, "security": {"auth": {"selectedType": "gemini-api-key"}}})}),
   "qwen+retries": (["qwen", "-p", "TASK", "--yolo", "--auth-type", "openai"], {"OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "OPENAI_MODEL": "fake"}, {".qwen/settings.json":
@@ -221,6 +223,10 @@ def main():
     os.makedirs(os.path.dirname(f"{home}/{path}"), exist_ok=True); open(f"{home}/{path}", "w").write(text.replace("@@", url))
   env = {"PATH": os.environ["PATH"], "HOME": home, "TERM": "dumb", "LANG": "C.UTF-8", "NO_COLOR": "1", **{k: v.replace("@@", url) for k, v in env.items()}}
   cmd = [os.environ.get("BIN", cmd[0])] + [fill(c) for c in cmd[1:]]
+  if name == "opencode" and not os.environ.get("COLD"):
+    # On first use OpenCode installs its plugin package into the config folder and stands still for minutes, retries included. Do that before the clock.
+    v = subprocess.run([cmd[0], "--version"], env=env, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["npm", "install", "--silent", "--prefix", home + "/.config/opencode", "@opencode-ai/plugin@" + v], env=env, stdin=subprocess.DEVNULL, check=True)
   log = open(home + "/agent.log", "wb"); t0 = time.time()
   p = subprocess.Popen(cmd, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
   while p.poll() is None and time.time() - (svc.down or t0) < (cap if svc.down else max(cap, 300)): time.sleep(.05)
@@ -229,7 +235,7 @@ def main():
   except OSError: pass
   out = open(home + "/agent.log", errors="replace").read()
   row = {"agent": name, "fault": fault, "quit_after_s": round(end - svc.down, 1) if svc.down and code is not None and not back else None, "ran_s": round(end - t0, 1), "exit": code,
-         "still_trying": code is None, "requests_while_down": svc.hits, "last_request_s": svc.log[-1] if svc.log else None, "request_times": svc.log[:60], "first_step_done": os.path.exists(work + "/started.txt"), "finished": "ALLDONE" in out.replace(TASK, ""), "back_s": back, "last_words": out.strip()[-300:], "home": home}
+         "still_trying": code is None, "requests_while_down": svc.hits, "last_request_s": svc.log[-1] if svc.log else None, "request_times": svc.log[:60], "first_step_done": os.path.exists(work + "/started.txt"), "finished": code == 0 and "ALLDONE" in out.replace(TASK, ""), "back_s": back, "last_words": out.strip()[-300:], "home": home}
   print(json.dumps(row), flush=True)
 
 

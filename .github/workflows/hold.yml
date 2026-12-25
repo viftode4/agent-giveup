@@ -1,4 +1,4 @@
-# every agent through hold.py, one job each: healthy, 5 minutes of each fault, 30 minutes of error 500
+# every agent through hold.py, one job each: healthy, 5 minutes of each fault, 30 minutes of error 500, a model that thinks for 15 minutes
 name: hold
 on:
   workflow_dispatch:
@@ -33,7 +33,7 @@ jobs:
           echo "$HOME/v/bin" >> "$GITHUB_PATH"
       - run: python3 test_hold.py
       - run: bash run.sh "${{ matrix.agent }}"
-        env: {HOLD: "1", PLAN: "back300 refused-back300 529-back300 429-back300 back1800", TMP_ROOT: /tmp}
+        env: {HOLD: "1", PLAN: "back300 refused-back300 529-back300 429-back300 silent-back300 back1800 quiet900 mute900", TMP_ROOT: /tmp}
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: "${{ matrix.agent }}", path: out}

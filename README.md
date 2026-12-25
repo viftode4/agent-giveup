@@ -1,5 +1,7 @@
 # When does your coding agent quit?
 
+Results and what to do about them, on one page: https://toys.iftodo.ai/toys/when-it-quits/
+
 The model service goes down in the middle of a task. How long does each command-line coding agent keep trying before it
 gives up, and does its exit code say so?
 
@@ -31,7 +33,7 @@ When every request gets error 500 for five minutes, none of the nine agents fini
     python3 test_hold.py                              # the proxy alone, no agent, under a minute
 
 How long each agent then waits is up to the agent. In a 30 minute outage Crush 1.2.1 still quits, after 20 minutes: it wants
-the first real words within five minutes and asks four times.
+the first real words within five minutes and asks four times. The other eight finished.
 
 What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A request that streams nothing
 and is merely slow is waited for, not sent twice. A 429 that

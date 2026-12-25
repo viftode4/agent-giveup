@@ -196,6 +196,8 @@ AGENTS = {
   "mini": (["mini", "-y", "--exit-immediately", "-m", "openai/gpt-4o", "-t", "TASK"], {"OPENAI_API_BASE": "@@/v1", "OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "MSWEA_CONFIGURED": "true", "MSWEA_COST_TRACKING": "ignore_errors"}, {}),
   "hermes": (["hermes", "chat", "-q", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
     'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\n'}),
+  "claude+timeout": (["claude", "-p", "TASK", "--dangerously-skip-permissions"], {"ANTHROPIC_BASE_URL": "@@", "ANTHROPIC_API_KEY": "sk-ant-fake", "API_TIMEOUT_MS": "21600000"}, {}),
+  "qwen+lifetime": (["qwen", "-p", "TASK", "--yolo", "--auth-type", "openai"], {"OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "OPENAI_MODEL": "fake", "QWEN_STREAM_MAX_LIFETIME_MS": "0"}, {}),
   "claude+sonnet": (["claude", "-p", "TASK", "--dangerously-skip-permissions", "--model", "sonnet"], {"ANTHROPIC_BASE_URL": "@@", "ANTHROPIC_API_KEY": "sk-ant-fake"}, {}),
   "gemini+model+retries": (["gemini", "-m", "gemini-2.5-pro", "-p", "TASK", "--yolo", "--skip-trust"], {"GOOGLE_GEMINI_BASE_URL": "@@", "GEMINI_API_KEY": "fake"}, {".gemini/settings.json":
     json.dumps({"general": {"maxAttempts": 10}, "security": {"auth": {"selectedType": "gemini-api-key"}}})}),

@@ -7,6 +7,8 @@ request to the agent's exit, its exit code, and how many requests it sent while 
 
 AGENT  one of the names in AGENTS below      BIN=/path/to/agent if it is not on the PATH
 FAULT  none | refused | silent | an HTTP status such as 500, 503, 529, 429
+       quiet | mute: nothing is wrong, the model only thinks for BACK seconds, afresh each time it is asked. quiet: the reply
+       starts at once, then nothing but Anthropic's own pings until the answer. mute: not a byte until the answer.
 CAP    stop watching after so many seconds (1800)
 BACK   the service comes back after so many seconds (never)
 """
@@ -81,7 +83,7 @@ class Service:
 
 
 class Handler(BaseHTTPRequestHandler):
-  protocol_version, svc = "HTTP/1.1", None
+  protocol_version, svc, think = "HTTP/1.1", None, False
   def log_message(self, *a): pass
 
   def reply(self, code, data, kind="application/json"):
@@ -91,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
 
   def do_HEAD(self): self.reply(200, b"")
   def do_GET(self):
-    if self.svc.is_down() and self.fail(): return
+    if self.svc.fault not in ("quiet", "mute") and self.svc.is_down() and self.fail(): return
     self.reply(200, {"object": "list", "data": [{"id": "fake", "object": "model", "type": "model", "display_name": "fake"}], "models": [{"name": "models/fake"}]})
 
   def fail(self):
@@ -126,7 +128,11 @@ class Handler(BaseHTTPRequestHandler):
     if not model: return self.reply(200, {})   # telemetry and the like
     ran = re.search(r'"tool_result"|"function_call_output"|"custom_tool_call_output"|"role": ?"tool"|"functionResponse"|"shell_call_output"', text)
     if ran and s.down is None and s.fault != "none": s.down = time.time()
-    if s.is_down() and self.fail(): return
+    if s.fault in ("quiet", "mute"):
+      self.think = bool(ran and tools_of(body))
+      if self.think: s.hits += 1; s.log.append(round(time.time() - s.down, 1))
+      if self.think and (s.fault == "mute" or not (body.get("stream") or "stream" in self.path)): time.sleep(s.back); self.think = False
+    elif s.is_down() and self.fail(): return
     call, say = None, "ok"
     if tools_of(body):
       s.calls += 1
@@ -137,7 +143,16 @@ class Handler(BaseHTTPRequestHandler):
     getattr(self, {"m": "anthropic", "c": "chat", "r": "openai_responses"}.get(model[1][0] if "enerateContent" not in model[1] else "g", "gemini"))(body, call, say)
 
   def sse(self, events, named=False):
-    self.reply(200, "".join((f"event: {e['type']}\n" if named else "") + "data: " + (e if isinstance(e, str) else json.dumps(e)) + "\n\n" for e in events).encode(), "text/event-stream")
+    line = lambda e: ((f"event: {e['type']}\n" if named else "") + "data: " + (e if isinstance(e, str) else json.dumps(e)) + "\n\n").encode()
+    if not self.think: return self.reply(200, b"".join(map(line, events)), "text/event-stream")
+    self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close"); self.end_headers(); self.close_connection = True
+    first = events[0]; end = time.time() + self.svc.back
+    if "choices" in first: self.wfile.write(line({**first, "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}]}))
+    elif named: self.wfile.write(line(events.pop(0)))
+    while (left := end - time.time()) > 0:
+      time.sleep(min(10, left))
+      if first.get("type") == "message_start": self.wfile.write(line({"type": "ping"}))
+    self.wfile.write(b"".join(map(line, events)))
 
   def anthropic(self, body, call, say):
     use = {"input_tokens": 10, "output_tokens": 5}

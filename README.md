@@ -55,6 +55,14 @@ request (400, 401, 404) pass straight through. It listens on 127.0.0.1 only and 
 Crush 1.2.1 hangs up after two minutes and asks again, four times, and never gets the answer. `python3 ping.py 170 0` sets its
 `request_timeout` to 0, and it waits.
 
+The same question for any of the nine:
+
+    python3 giveup.py claude quiet 1800 240   # the reply opens, then 240 s of thought with only `ping`
+    python3 giveup.py claude mute 1800 240    # not one byte for 240 s
+
+Nothing fails here; the model only takes its time, afresh on each request. `requests_while_down` over 1 means the agent hung up and
+asked again. In `quiet` the agents that speak an OpenAI or Gemini protocol get no sign of life at all, so theirs is the harder case.
+
 The runs behind the published table are under Actions, with the version of every agent in the workflow file.
 
 Made by SLIME

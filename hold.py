@@ -4,7 +4,7 @@
   python3 hold.py https://api.anthropic.com 8788      then  ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude -p "..."
 
 Everything passes through unchanged. When the service refuses the connection or answers 429, 5xx or 529, the agent does not
-hear about it: the proxy answers 200, sends something harmless every 10 seconds (an SSE comment, or a space before JSON),
+hear about it: the proxy answers 200, sends something harmless every 10 seconds (the protocol's own empty event, or a space before JSON),
 asks the service again, and passes the real answer on when it comes. It gives up after HOURS (default 6).
 Listens on 127.0.0.1 only. Writes no request, key or answer anywhere. Python 3, nothing to install. Made by SLIME.
 """
@@ -14,6 +14,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 AGAIN = {408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
 BEAT, SILENT = 10, 600      # seconds between signs of life; seconds the service may say nothing before we ask again
+
+# Many clients count events, not bytes, and quit after five minutes without one. Each protocol has an event that means nothing.
+EMPTY = [("/messages", b'event: ping\ndata: {"type":"ping"}\n\n'), ("/responses", b'event: keepalive\ndata: {"type":"keepalive"}\n\n'),
+         ("/completions", b'data: {"id":"wait","object":"chat.completion.chunk","created":0,"model":"wait","choices":[]}\n\n')]
 
 
 class Gone(Exception): "the agent hung up"
@@ -54,7 +58,7 @@ class Hold(BaseHTTPRequestHandler):
   def beat(self):
     """While the agent has already been told 200: a sign of life. Before that: only look whether it is still there."""
     try:
-      if self.started: self.wfile.write(b"1\r\n \r\n" if not self.sse else b"b\r\n: waiting\n\n\r\n"); self.wfile.flush()
+      if self.started: self.wfile.write(b"%x\r\n%s\r\n" % (len(self.sign), self.sign)); self.wfile.flush()
       elif select.select([self.connection], [], [], 0)[0] and not self.connection.recv(1, socket.MSG_PEEK): raise Gone
     except OSError: raise Gone
 
@@ -67,6 +71,7 @@ class Hold(BaseHTTPRequestHandler):
     self.close_connection = True; self.started = False; raw = self.body(); begin = time.time(); wait = 1
     model = self.command == "POST" and any(w in self.path for w in ("/messages", "/completions", "/responses", "enerateContent")) and "ount" not in self.path
     self.sse = b'"stream":true' in raw.replace(b" ", b"") or "alt=sse" in self.path or "text/event-stream" in self.headers.get("Accept", "")
+    self.sign = next((sign for part, sign in EMPTY if part in self.path), b": waiting\n\n") if self.sse else b" "
     try:
       while True:
         c, r, why, after = None, None, "", 0

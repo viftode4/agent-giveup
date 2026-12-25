@@ -1,3 +1,4 @@
+# every agent through hold.py: healthy, 5 minutes of each fault, 30 minutes of error 500
 name: hold
 on:
   workflow_dispatch:

@@ -36,6 +36,6 @@ r = ask("twice2".replace("2", ""), path="/v1/other"); seen["twice"] = 0; r = ask
 r = ask("after"); check("retry-after 5 is obeyed", seen["t"] >= 5, round(seen["t"], 1))
 r = ask("thenbad"); check("held, then a 400: the answer is cut, never passed off as good", r == (200, "CUT"), r)
 r = ask("cut"); check("an answer that breaks off stays broken off", r[1] == "CUT", r)
-r = ask("slow", stream=True); check("signs of life while the service thinks for 22 s", r[1].count(b": waiting") >= 3 and r[1].endswith(b'{"ok":1}'), r)
+r = ask("slow", stream=True); check("signs of life while the service thinks for 22 s", r[1].count(b"ping") >= 3 and r[1].endswith(b'{"ok":1}'), r)
 r = ask("x", "HEAD"); check("HEAD has no body", r == (200, b""), r)
 h.kill(); print("all good" if not bad else "%d FAILED" % bad); sys.exit(bool(bad))

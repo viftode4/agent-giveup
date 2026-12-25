@@ -30,7 +30,8 @@ hours. Of 54 at OpenAI: 0%, 13%, 39%, 85%. Most incidents fail some requests, no
 ## Making them wait: hold.py
 
 `hold.py` is one file that sits between the agent and the service. While the service is down the agent hears "still
-working" every ten seconds instead of an error; the proxy asks again and passes on the real answer when it comes.
+working" every ten seconds instead of an error; the proxy asks again and passes on the real answer when it comes. It does the same
+for a healthy model that thinks for long.
 
     python3 hold.py https://api.anthropic.com 8788 &
     ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude -p "..."
@@ -42,26 +43,44 @@ When every request gets error 500 for five minutes, none of the nine agents fini
 
 How long each agent then waits is up to the agent. In a 30 minute outage Crush 1.2.1 still quits, after 20 minutes: it wants
 the first real words within five minutes and asks four times. The other eight finished. Crush finishes too with
-`"options": {"request_timeout": 0}` in `~/.config/crush/crush.json` (`crush+timeout` in giveup.py).
+`"options": {"request_timeout": 0}` in `~/.config/crush/crush.json` (`crush+timeout` in giveup.py). In a two hour outage Claude Code and
+Qwen Code need a setting too: `API_TIMEOUT_MS=21600000` and `QWEN_STREAM_MAX_LIFETIME_MS=0`. With one setting in each of those three, all nine finished.
 
-What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A request that streams nothing
-and is merely slow is waited for, not sent twice; only when the line itself is dead (checked every minute) does it ask again. A 429 that
-means "out of credit" is held like any other, for six hours unless you give a third argument in hours. Mistakes in the
-request (400, 401, 404) pass straight through. It listens on 127.0.0.1 only and writes no key, prompt or answer anywhere.
+**If you took hold.py before 25 December 2026, 14:25 UTC, and use Gemini CLI, take it again.** The old file said "still working" to Gemini
+CLI with a comment line. Gemini CLI cannot read an answer that comes after one, so it threw the first answer away, asked again, and you paid for both.
+Our outage runs did not show it, because the second question was answered normally. Now it gets blank lines.
 
-## A healthy model that is quiet for three minutes
+What it does not do:
 
-`python3 ping.py 170` runs Crush against a service that says only `ping`, Anthropic's own sign of life, for 170 seconds before it answers.
-Crush 1.2.1 hangs up after two minutes and asks again, four times, and never gets the answer. `python3 ping.py 170 0` sets its
-`request_timeout` to 0, and it waits.
+- It does not repair an answer that breaks off halfway. The agent sees that, as before.
+- It cannot tell a thinking model from a hanging one. A stream that has not sent one byte for 18 minutes is asked again, so a
+  silent thought longer than that never arrives. `SILENT` at the top of the file sets it. A request that does not
+  stream is never sent twice for being slow, only when the line itself is dead (checked every minute).
+- When the agent hangs up, the proxy keeps the question open for five minutes in case it asks again. So after Ctrl-C the model can go on
+  thinking, on your bill, for that long. `LINGER` at the top of the file sets it.
+- A 429 that means "out of credit" is held like any other, for six hours unless you give a third argument in hours.
+- Mistakes in the request (400, 401, 404) pass straight through.
 
-The same question for any of the nine:
+It listens on 127.0.0.1 only and writes no key, prompt or answer anywhere.
 
-    python3 giveup.py claude quiet 1800 240   # the reply opens, then 240 s of thought with only `ping`
-    python3 giveup.py claude mute 1800 240    # not one byte for 240 s
+## A healthy model that thinks for fifteen minutes
 
-Nothing fails here; the model only takes its time, afresh on each request. `requests_while_down` over 1 means the agent hung up and
-asked again. In `quiet` the agents that speak an OpenAI or Gemini protocol get no sign of life at all, so theirs is the harder case.
+Nothing has to fail for an agent to hang up. Here the model only takes its time, and starts afresh on each request:
+
+    python3 giveup.py claude quiet 3600 900   # the reply opens, then 900 s with only `ping`, Anthropic's own sign of life
+    python3 giveup.py claude mute 3600 900    # not one byte for 900 s
+
+`requests_while_down` over 1 means the agent hung up and asked again (over 2 for Qwen Code, which always asks one more question at the end). In `quiet` the agents that speak an OpenAI or Gemini protocol get no
+sign of life at all, so theirs is the harder case. On default settings 5 of the 18 pairs finish. Behind hold.py all 18 do, and the service is asked
+the question once. When an agent hangs up and asks the same thing again within five minutes, it gets the thought already under way.
+
+The quick way to see it, four minutes each:
+
+    python3 giveup.py crush quiet 3600 240          # quits after ten minutes, no answer
+    HOLD=1 python3 giveup.py crush quiet 3600 240   # finishes
+
+Without the proxy, one setting of their own helps some of them: `claude+wait`, `codex+wait`, `gemini+wait`, `opencode+wait`, `qwen+wait`,
+`mini+wait` and `crush+timeout` in giveup.py run with it. Crush still quits in `mute`. For pi we found none.
 
 The runs behind the published table are under Actions, with the version of every agent in the workflow file.
 

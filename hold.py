@@ -14,11 +14,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 AGAIN = {408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529}
 HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade", "host", "content-length", "accept-encoding"}
 BEAT, SILENT = 10, 600      # seconds between signs of life; seconds a started stream may say nothing
-# A request that streams nothing may take longer than SILENT and is never sent twice for being slow.
+KEEP = 60, 15, 4            # look for a dead line after 60 quiet seconds, every 15 seconds, 4 times
+# A request that streams nothing may take longer than SILENT and is never sent twice for being slow, only when the line is dead.
 
 # Many clients count events, not bytes, and quit after five minutes without one. Each protocol has an event that means nothing.
 EMPTY = [("/messages", b'event: ping\ndata: {"type":"ping"}\n\n'), ("/responses", b'event: keepalive\ndata: {"type":"keepalive"}\n\n'),
          ("/completions", b'data: {"id":"wait","object":"chat.completion.chunk","created":0,"model":"wait","choices":[]}\n\n')]
+
+
+def watch(s):
+  """The system asks the other machine now and then whether the line still exists, and breaks it off when nothing comes back."""
+  s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+  for names, value in zip((("TCP_KEEPIDLE", "TCP_KEEPALIVE"), ("TCP_KEEPINTVL",), ("TCP_KEEPCNT",)), KEEP):
+    for n in names:
+      if hasattr(socket, n): s.setsockopt(socket.IPPROTO_TCP, getattr(socket, n), value); break
 
 
 class Gone(Exception): "the agent hung up"
@@ -46,7 +55,7 @@ class Hold(BaseHTTPRequestHandler):
     got = []
     def go():
       try:
-        c.connect(); s = c.sock; s.settimeout(SILENT if self.sse else self.hours * 3600)
+        c.connect(); s = c.sock; s.settimeout(SILENT if self.sse else self.hours * 3600); watch(s)
         c.request(self.command, u.path.rstrip("/") + self.path, raw, heads); got.append(c.getresponse())
       except Exception as e: got.append(e)
     t = threading.Thread(target=go, daemon=True); t.start()

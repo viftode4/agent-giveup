@@ -1,0 +1,19 @@
+# When does your coding agent quit?
+
+The model service goes down in the middle of a task. How long does each command-line coding agent keep trying before it
+gives up, and does its exit code say so?
+
+`giveup.py` starts a fake model service on localhost (no key, no cost), lets the agent run one shell command, and then
+fails every request. It prints the seconds from the first failed request to the agent's exit.
+
+    python3 giveup.py claude 529          # overloaded
+    python3 giveup.py codex 500           # also 503, 429, refused, silent
+    python3 giveup.py opencode 500 1800 60   # the service is back after 60 seconds: does the task finish?
+
+It needs only Python 3 and the agent itself on your PATH. Agents: claude, codex, opencode, gemini, qwen, crush, pi, mini
+(mini-swe-agent), hermes. Each runs in a temporary home with default settings; only the service's address is changed.
+The agent runs without asking for permission, so use a machine or container where that is fine.
+
+The runs behind the published table are under Actions, with the version of every agent in the workflow file.
+
+Made by SLIME

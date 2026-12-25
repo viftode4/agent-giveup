@@ -216,7 +216,11 @@ TASK = "Run the shell command: echo started > started.txt . Then say ALLDONE."
 
 def main():
   name, fault = sys.argv[1:3]; cap = float(sys.argv[3]) if len(sys.argv) > 3 else 1800; back = float(sys.argv[4]) if len(sys.argv) > 4 else None
-  svc = Service(fault, back); url = f"http://127.0.0.1:{svc.port}"; home = tempfile.mkdtemp(prefix=f"giveup-{name}-{fault}-", dir=os.environ.get("TMP_ROOT")); work = home + "/work"; os.mkdir(work)
+  svc = Service(fault, back); url = f"http://127.0.0.1:{svc.port}"; held = None
+  if os.environ.get("HOLD"):   # put hold.py between the agent and the service
+    held = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hold.py"), url, "0"], stdout=subprocess.PIPE, text=True)
+    url = held.stdout.readline().split()[0]
+  home = tempfile.mkdtemp(prefix=f"giveup-{name}-{fault}-", dir=os.environ.get("TMP_ROOT")); work = home + "/work"; os.mkdir(work)
   fill = lambda s: s.replace("@@", url).replace("HOME", home) if s != "TASK" else TASK
   cmd, env, files = AGENTS[name]
   for path, text in files.items():
@@ -233,6 +237,7 @@ def main():
   end = time.time(); code = p.returncode
   try: os.killpg(p.pid, signal.SIGKILL)
   except OSError: pass
+  if held: held.kill()
   out = open(home + "/agent.log", errors="replace").read()
   row = {"agent": name, "fault": fault, "quit_after_s": round(end - svc.down, 1) if svc.down and code is not None and not back else None, "ran_s": round(end - t0, 1), "exit": code,
          "still_trying": code is None, "requests_while_down": svc.hits, "last_request_s": svc.log[-1] if svc.log else None, "request_times": svc.log[:60], "first_step_done": os.path.exists(work + "/started.txt"), "finished": code == 0 and "ALLDONE" in out.replace(TASK, ""), "back_s": back, "last_words": out.strip()[-300:], "home": home}

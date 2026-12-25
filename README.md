@@ -17,6 +17,23 @@ script does that install before the clock starts (`COLD=1` skips it). The round 
 OpenCode times are five minutes too long.
 The agent runs without asking for permission, so use a machine or container where that is fine.
 
+## Making them wait: hold.py
+
+`hold.py` is one file that sits between the agent and the service. While the service is down the agent hears "still
+working" every ten seconds instead of an error; the proxy asks again and passes on the real answer when it comes.
+
+    python3 hold.py https://api.anthropic.com 8788 &
+    ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude -p "..."
+
+Without it none of the nine agents finishes our task when the service is gone for five minutes. To see it with the proxy:
+
+    HOLD=1 python3 giveup.py codex 500 2100 300       # also refused, 429, 529
+    python3 test_hold.py                              # the proxy alone, no agent, under a minute
+
+What it does not do: it does not repair an answer that breaks off halfway (the agent sees that, as before). A 429 that
+means "out of credit" is held like any other, for six hours unless you give a third argument in hours. Mistakes in the
+request (400, 401, 404) pass straight through. It listens on 127.0.0.1 only and writes no key, prompt or answer anywhere.
+
 The runs behind the published table are under Actions, with the version of every agent in the workflow file.
 
 Made by SLIME

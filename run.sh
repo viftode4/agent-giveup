@@ -7,7 +7,7 @@ python3 giveup.py "$a" none 200 | tee "out/$a.none.json"
 grep -q '"first_step_done": true, "finished": true' "out/$a.none.json" || { echo "HEALTHY CONTROL FAILED"; exit 1; }
 n=0
 for f in ${PLAN:-529 500 503 429 refused back60 back300 529 500 503 429 refused back60 back300 silent}; do
-  n=$((n+1)); [[ $f == back* ]] && set -- 500 1800 "${f#back}" || set -- "$f" 1800
+  n=$((n+1)); case $f in back*) set -- 500 $((1800+${f#back})) "${f#back}";; *-back*) set -- "${f%%-*}" $((1800+${f##*back})) "${f##*back}";; *) set -- "$f" 1800;; esac
   python3 giveup.py "$a" "$@" > "out/$a.$f.$n.json" & [ -n "$ALONE" ] && wait || sleep 8
 done
 wait

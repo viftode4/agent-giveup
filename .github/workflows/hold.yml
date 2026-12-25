@@ -1,0 +1,38 @@
+name: hold
+on:
+  workflow_dispatch:
+  push: {branches: [main], paths: [.github/workflows/hold.yml]}
+permissions: {contents: read}
+jobs:
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {agent: claude, npm: "@anthropic-ai/claude-code@2.1.358"}
+          - {agent: codex, npm: "@openai/codex@0.180.0"}
+          - {agent: crush, npm: "@charmland/crush@1.2.1"}
+          - {agent: opencode, npm: "opencode-ai@1.19.6"}
+          - {agent: gemini, npm: "@google/gemini-cli@0.74.1"}
+          - {agent: qwen, npm: "@qwen-code/qwen-code@0.31.1"}
+          - {agent: pi, npm: "@mariozechner/pi-coding-agent@0.73.1"}
+          - {agent: mini, pip: "mini-swe-agent==3.1.0"}
+          - {agent: hermes, pip: "hermes-agent==0.19.0"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - if: matrix.npm
+        run: npm install -g "${{ matrix.npm }}"
+      - if: matrix.pip
+        run: |
+          python3 -m venv ~/v && ~/v/bin/pip -q install "${{ matrix.pip }}"
+          echo "$HOME/v/bin" >> "$GITHUB_PATH"
+      - run: python3 test_hold.py
+      - run: bash run.sh "${{ matrix.agent }}"
+        env: {HOLD: "1", PLAN: "back300 refused-back300 529-back300 429-back300 back1800", TMP_ROOT: /tmp}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "${{ matrix.agent }}", path: out}

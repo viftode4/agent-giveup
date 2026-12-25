@@ -49,6 +49,12 @@ and is merely slow is waited for, not sent twice; only when the line itself is d
 means "out of credit" is held like any other, for six hours unless you give a third argument in hours. Mistakes in the
 request (400, 401, 404) pass straight through. It listens on 127.0.0.1 only and writes no key, prompt or answer anywhere.
 
+## A healthy model that is quiet for three minutes
+
+`python3 ping.py 170` runs Crush against a service that says only `ping`, Anthropic's own sign of life, for 170 seconds before it answers.
+Crush 1.2.1 hangs up after two minutes and asks again, four times, and never gets the answer. `python3 ping.py 170 0` sets its
+`request_timeout` to 0, and it waits.
+
 The runs behind the published table are under Actions, with the version of every agent in the workflow file.
 
 Made by SLIME

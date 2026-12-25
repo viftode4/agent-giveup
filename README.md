@@ -19,6 +19,14 @@ script does that install before the clock starts (`COLD=1` skips it). The round 
 OpenCode times are five minutes too long.
 The agent runs without asking for permission, so use a machine or container where that is fine.
 
+## How long real outages last
+
+    python3 outages.py 2026        # no key, about five minutes
+
+It reads the incident lists on status.claude.com and status.openai.com. On 25 December 2026: of 278 Anthropic incidents with
+errors in the API or Claude Code, 2% were over within 5 minutes, 26% within 30 minutes, 55% within an hour, 97% within six
+hours. Of 54 at OpenAI: 0%, 13%, 39%, 85%. Most incidents fail some requests, not all.
+
 ## Making them wait: hold.py
 
 `hold.py` is one file that sits between the agent and the service. While the service is down the agent hears "still

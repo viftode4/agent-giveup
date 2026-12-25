@@ -1,7 +1,7 @@
 name: giveup
 on:
   workflow_dispatch:
-  push: {paths: [giveup.py, run.sh, .github/workflows/giveup.yml]}
+  push: {branches: [main], paths: [.github/workflows/giveup.yml]}
 permissions: {contents: read}
 jobs:
   agent:

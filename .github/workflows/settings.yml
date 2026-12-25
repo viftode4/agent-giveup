@@ -1,0 +1,42 @@
+name: settings
+on:
+  workflow_dispatch:
+  push: {branches: [main], paths: [.github/workflows/settings.yml]}
+permissions: {contents: read}
+jobs:
+  agent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {agent: claude, npm: "@anthropic-ai/claude-code@2.1.358", plan: "back60 back300"}
+          - {agent: claude+sonnet, npm: "@anthropic-ai/claude-code@2.1.358"}
+          - {agent: codex, npm: "@openai/codex@0.180.0", plan: "back60 back300"}
+          - {agent: crush, npm: "@charmland/crush@1.2.1", plan: "back60 back300"}
+          - {agent: opencode, npm: "opencode-ai@1.19.6", plan: "500 back60 529 back300 refused 500 429", alone: "1"}
+          - {agent: gemini+retries, npm: "@google/gemini-cli@0.74.1"}
+          - {agent: qwen+retries, npm: "@qwen-code/qwen-code@0.31.1"}
+          - {agent: pi+retries, npm: "@mariozechner/pi-coding-agent@0.73.1"}
+          - {agent: mini+retries, pip: "mini-swe-agent==3.1.0"}
+          - {agent: hermes+retries, pip: "hermes-agent==0.19.0"}
+          - {agent: hermes+quiet, pip: "hermes-agent==0.19.0", plan: "500 back60"}
+          - {agent: hermes+oneshot, pip: "hermes-agent==0.19.0", plan: "500 429 refused back60"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - if: matrix.npm
+        run: npm install -g "${{ matrix.npm }}"
+      - if: matrix.pip
+        run: |
+          python3 -m venv ~/v && ~/v/bin/pip -q install "${{ matrix.pip }}"
+          echo "$HOME/v/bin" >> "$GITHUB_PATH"
+      - run: bash run.sh "${{ matrix.agent }}"
+        env: {PLAN: "${{ matrix.plan }}", ALONE: "${{ matrix.alone }}", TMP_ROOT: /tmp}
+      - if: always()
+        run: for d in /tmp/giveup-opencode*; do [ -d "$d/.local/share/opencode/log" ] && cp -r "$d/.local/share/opencode/log" "out/log-$(basename "$d")"; done; true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "${{ matrix.agent }}", path: out}

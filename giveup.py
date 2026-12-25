@@ -174,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # name: (command, environment, {file under HOME: contents}); @@ is the address. Only the address is changed.
-# A name with a + is the same agent with one retry setting turned up.
+# A name with a + is the same agent with one setting changed.
 AGENTS = {
   "claude": (["claude", "-p", "TASK", "--dangerously-skip-permissions"], {"ANTHROPIC_BASE_URL": "@@", "ANTHROPIC_API_KEY": "sk-ant-fake"}, {}),
   "codex": (["codex", "exec", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "TASK"], {"FAKE_KEY": "fake"}, {".codex/config.toml":
@@ -193,6 +193,20 @@ AGENTS = {
     json.dumps({"providers": {"anthropic": {"baseUrl": "@@"}}})}),
   "mini": (["mini", "-y", "--exit-immediately", "-m", "openai/gpt-4o", "-t", "TASK"], {"OPENAI_API_BASE": "@@/v1", "OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "MSWEA_CONFIGURED": "true", "MSWEA_COST_TRACKING": "ignore_errors"}, {}),
   "hermes": (["hermes", "chat", "-q", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
+    'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\n'}),
+  "claude+sonnet": (["claude", "-p", "TASK", "--dangerously-skip-permissions", "--model", "sonnet"], {"ANTHROPIC_BASE_URL": "@@", "ANTHROPIC_API_KEY": "sk-ant-fake"}, {}),
+  "gemini+retries": (["gemini", "-p", "TASK", "--yolo", "--skip-trust"], {"GOOGLE_GEMINI_BASE_URL": "@@", "GEMINI_API_KEY": "fake"}, {".gemini/settings.json":
+    json.dumps({"general": {"maxAttempts": 10}, "security": {"auth": {"selectedType": "gemini-api-key"}}})}),
+  "qwen+retries": (["qwen", "-p", "TASK", "--yolo", "--auth-type", "openai"], {"OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "OPENAI_MODEL": "fake"}, {".qwen/settings.json":
+    json.dumps({"model": {"generationConfig": {"maxRetries": 100}}})}),
+  "pi+retries": (["pi", "-p", "--model", "anthropic/claude-haiku-5-5", "TASK"], {"ANTHROPIC_API_KEY": "fake"}, {".pi/agent/models.json":
+    json.dumps({"providers": {"anthropic": {"baseUrl": "@@"}}}), ".pi/agent/settings.json": json.dumps({"retry": {"enabled": True, "maxRetries": 10}})}),
+  "mini+retries": (["mini", "-y", "--exit-immediately", "-m", "openai/gpt-4o", "-t", "TASK"], {"OPENAI_API_BASE": "@@/v1", "OPENAI_BASE_URL": "@@/v1", "OPENAI_API_KEY": "fake", "MSWEA_CONFIGURED": "true", "MSWEA_COST_TRACKING": "ignore_errors", "MSWEA_MODEL_RETRY_STOP_AFTER_ATTEMPT": "100"}, {}),
+  "hermes+retries": (["hermes", "chat", "-q", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
+    'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\nagent:\n  api_max_retries: 100\n'}),
+  "hermes+quiet": (["hermes", "chat", "-Q", "-q", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
+    'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\n'}),
+  "hermes+oneshot": (["hermes", "-z", "TASK", "--yolo"], {"OPENAI_API_KEY": "fake"}, {".hermes/config.yaml":
     'model:\n  default: fake\n  provider: custom\n  base_url: @@/v1\n  api_key: fake\n'}),
 }
 TASK = "Run the shell command: echo started > started.txt . Then say ALLDONE."
